@@ -1,0 +1,239 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function roomDoc(roomId) {
+      return get(/databases/$(database)/documents/rooms/$(roomId)).data;
+    }
+
+    function isRoomMember(roomId) {
+      return isSignedIn() && (request.auth.uid in roomDoc(roomId).memberUids);
+    }
+
+    function isRoomHost(roomId) {
+      return isSignedIn() && roomDoc(roomId).hostUid == request.auth.uid;
+    }
+
+    function isValidRoom(data) {
+      return data.code is string && data.code.size() == 6 && data.code.matches('^[A-Z0-9]{6}$') &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.status in ['LOBBY', 'PLAYING', 'FINISHED'] &&
+             (!('arenaBiome' in data) || data.arenaBiome in ['MOUNTAIN_PEAK', 'DENSE_FOREST', 'DESERT_CANYON', 'ABYSS_PITS']) &&
+             data.arenaWidth is number && data.arenaWidth >= 600 && data.arenaWidth <= 3000 &&
+             data.arenaHeight is number && data.arenaHeight >= 400 && data.arenaHeight <= 2000 &&
+             data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 16 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 16 &&
+             data.memberUids[0] is string &&
+             data.botFillEnabled is bool &&
+             (!('winnerId' in data) || data.winnerId == null || (data.winnerId is string && data.winnerId.size() <= 128)) &&
+             data.roundNumber is int && data.roundNumber >= 1 && data.roundNumber <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPlayerDoc(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 16 &&
+             data.colorIndex is int && data.colorIndex >= 0 && data.colorIndex <= 15 &&
+             data.botPlayer is bool &&
+             data.x is number && data.x >= 0 && data.x <= 3000 &&
+             data.y is number && data.y >= 0 && data.y <= 2000 &&
+             data.vx is number && data.vx >= -2500 && data.vx <= 2500 &&
+             data.vy is number && data.vy >= -2500 && data.vy <= 2500 &&
+             data.facingAngle is number && data.facingAngle >= -10 && data.facingAngle <= 10 &&
+             data.lives is int && data.lives >= 0 && data.lives <= 6 &&
+             (!('heldLetterId' in data) || data.heldLetterId == null || (data.heldLetterId is string && data.heldLetterId.size() <= 64)) &&
+             (!('heldChar' in data) || data.heldChar == null || (data.heldChar is string && data.heldChar.size() == 1 && data.heldChar.matches('^[A-Z]$'))) &&
+             data.heldColorIndex is int && data.heldColorIndex >= 0 && data.heldColorIndex <= 15 &&
+             data.swingSeq is int && data.swingSeq >= 0 && data.swingSeq <= 1000000 &&
+             data.stunnedUntilMs is int && data.stunnedUntilMs >= 0 &&
+             data.eliminated is bool &&
+             data.eliminatedAtMs is int && data.eliminatedAtMs >= 0 &&
+             (!('reviveAtMs' in data) || (data.reviveAtMs is int && data.reviveAtMs >= 0)) &&
+             (!('kills' in data) || (data.kills is int && data.kills >= 0 && data.kills <= 500)) &&
+             data.bonksDealt is int && data.bonksDealt >= 0 && data.bonksDealt <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLetterDoc(data) {
+      return data.char is string && data.char.size() == 1 && data.char.matches('^[A-Z]$') &&
+             data.colorIndex is int && data.colorIndex >= 0 && data.colorIndex <= 15 &&
+             data.x is number && data.x >= 0 && data.x <= 3000 &&
+             data.y is number && data.y >= 0 && data.y <= 2000 &&
+             data.rotationDeg is number && data.rotationDeg >= -360 && data.rotationDeg <= 360 &&
+             (!('heldByUid' in data) || data.heldByUid == null || (data.heldByUid is string && data.heldByUid.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidHitDoc(data) {
+      return data.attackerUid is string && data.attackerUid.size() >= 1 && data.attackerUid.size() <= 128 &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+             data.letterChar is string && data.letterChar.size() == 1 && data.letterChar.matches('^[A-Z]$') &&
+             data.word is string && data.word.size() >= 1 && data.word.size() <= 16 &&
+             data.colorIndex is int && data.colorIndex >= 0 && data.colorIndex <= 15 &&
+             data.x is number && data.x >= 0 && data.x <= 3000 &&
+             data.y is number && data.y >= 0 && data.y <= 2000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    match /rooms/{roomId} {
+      // Anyone signed in knowing the exact 6-char private room code can fetch it to join.
+      allow get: if isSignedIn() && isValidRoomCode(roomId);
+      // Only members may list rooms they belong to.
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+
+      allow create: if isSignedIn() &&
+                       isValidRoomCode(roomId) &&
+                       incoming().code == roomId &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().status == 'LOBBY' &&
+                       incoming().memberUids == [request.auth.uid] &&
+                       incoming().keys().hasAll(['code', 'hostUid', 'status', 'arenaWidth', 'arenaHeight', 'maxPlayers', 'memberUids', 'botFillEnabled', 'roundNumber', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['code', 'hostUid', 'status', 'arenaBiome', 'arenaWidth', 'arenaHeight', 'maxPlayers', 'memberUids', 'botFillEnabled', 'winnerId', 'roundNumber', 'createdAt', 'updatedAt']) &&
+                       isValidRoom(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidRoomCode(roomId) &&
+                       isValidRoom(incoming()) &&
+                       incoming().code == existing().code &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Host updates match lifecycle, arena biome/size, bot toggle, winner, or rematch
+                         (existing().hostUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'arenaBiome', 'arenaWidth', 'arenaHeight', 'memberUids', 'botFillEnabled', 'winnerId', 'roundNumber', 'updatedAt'])) ||
+                         // Action 2: Authenticated friend joins a LOBBY room under max player cap
+                         (existing().status == 'LOBBY' &&
+                          !(request.auth.uid in existing().memberUids) &&
+                          (request.auth.uid in incoming().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          incoming().memberUids.size() <= existing().maxPlayers &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'arenaWidth', 'arenaHeight', 'updatedAt'])) ||
+                         // Action 3: Existing member leaves the room
+                         ((request.auth.uid in existing().memberUids) &&
+                          !(request.auth.uid in incoming().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                          existing().memberUids.hasAll(incoming().memberUids) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidRoomCode(roomId) && existing().hostUid == request.auth.uid;
+
+      match /players/{playerId} {
+        allow get: if isSignedIn() && isValidRoomCode(roomId) && isValidId(playerId) && isRoomMember(roomId);
+        allow list: if isSignedIn() && isRoomMember(roomId);
+
+        allow create: if isSignedIn() &&
+                         isValidRoomCode(roomId) &&
+                         isValidId(playerId) &&
+                         incoming().keys().hasAll(['ownerUid', 'displayName', 'colorIndex', 'botPlayer', 'x', 'y', 'vx', 'vy', 'facingAngle', 'lives', 'heldColorIndex', 'swingSeq', 'stunnedUntilMs', 'eliminated', 'eliminatedAtMs', 'bonksDealt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'displayName', 'colorIndex', 'botPlayer', 'x', 'y', 'vx', 'vy', 'facingAngle', 'lives', 'heldLetterId', 'heldChar', 'heldColorIndex', 'swingSeq', 'stunnedUntilMs', 'eliminated', 'eliminatedAtMs', 'reviveAtMs', 'kills', 'bonksDealt', 'createdAt', 'updatedAt']) &&
+                         isValidPlayerDoc(incoming()) &&
+                         isRoomMember(roomId) &&
+                         (
+                           (playerId == request.auth.uid && incoming().ownerUid == request.auth.uid && incoming().botPlayer == false) ||
+                           (isRoomHost(roomId) && incoming().ownerUid == request.auth.uid && incoming().botPlayer == true && playerId.matches('^bot_[a-zA-Z0-9_]+$'))
+                         );
+
+        allow update: if isSignedIn() &&
+                         isValidRoomCode(roomId) &&
+                         isValidId(playerId) &&
+                         isValidPlayerDoc(incoming()) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().botPlayer == existing().botPlayer &&
+                         incoming().createdAt == existing().createdAt &&
+                         isRoomMember(roomId) &&
+                         (
+                           // Self updates own live state / avatar
+                           (playerId == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'colorIndex', 'x', 'y', 'vx', 'vy', 'facingAngle', 'lives', 'heldLetterId', 'heldChar', 'heldColorIndex', 'swingSeq', 'stunnedUntilMs', 'eliminated', 'eliminatedAtMs', 'reviveAtMs', 'kills', 'bonksDealt', 'updatedAt'])) ||
+                           // Host manages bot players or resets player stats on rematch
+                           (isRoomHost(roomId) &&
+                            (existing().botPlayer == true ||
+                             incoming().diff(existing()).affectedKeys().hasOnly(['x', 'y', 'vx', 'vy', 'facingAngle', 'lives', 'heldLetterId', 'heldChar', 'heldColorIndex', 'swingSeq', 'stunnedUntilMs', 'eliminated', 'eliminatedAtMs', 'reviveAtMs', 'kills', 'bonksDealt', 'updatedAt']))) ||
+                           // Another room member lands a bonk reducing lives by 1, setting revive timer, and applying knockback
+                           (incoming().lives <= existing().lives &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['lives', 'vx', 'vy', 'stunnedUntilMs', 'eliminated', 'eliminatedAtMs', 'reviveAtMs', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidRoomCode(roomId) &&
+                         isValidId(playerId) &&
+                         (playerId == request.auth.uid || isRoomHost(roomId));
+      }
+
+      match /letters/{letterId} {
+        allow get: if isSignedIn() && isValidRoomCode(roomId) && isValidId(letterId) && isRoomMember(roomId);
+        allow list: if isSignedIn() && isRoomMember(roomId);
+
+        allow create: if isSignedIn() &&
+                         isValidRoomCode(roomId) &&
+                         isValidId(letterId) &&
+                         incoming().keys().hasAll(['char', 'colorIndex', 'x', 'y', 'rotationDeg', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['char', 'colorIndex', 'x', 'y', 'rotationDeg', 'heldByUid', 'createdAt', 'updatedAt']) &&
+                         isValidLetterDoc(incoming()) &&
+                         isRoomHost(roomId);
+
+        allow update: if isSignedIn() &&
+                         isValidRoomCode(roomId) &&
+                         isValidId(letterId) &&
+                         isValidLetterDoc(incoming()) &&
+                         incoming().char == existing().char &&
+                         incoming().colorIndex == existing().colorIndex &&
+                         incoming().createdAt == existing().createdAt &&
+                         isRoomMember(roomId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['heldByUid', 'x', 'y', 'rotationDeg', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidRoomCode(roomId) && isValidId(letterId) && isRoomHost(roomId);
+      }
+
+      match /hits/{hitId} {
+        allow get: if isSignedIn() && isValidRoomCode(roomId) && isValidId(hitId) && isRoomMember(roomId);
+        allow list: if isSignedIn() && isRoomMember(roomId);
+
+        allow create: if isSignedIn() &&
+                         isValidRoomCode(roomId) &&
+                         isValidId(hitId) &&
+                         incoming().keys().hasAll(['attackerUid', 'targetId', 'letterChar', 'word', 'colorIndex', 'x', 'y', 'createdAt']) &&
+                         incoming().keys().hasOnly(['attackerUid', 'targetId', 'letterChar', 'word', 'colorIndex', 'x', 'y', 'createdAt']) &&
+                         isValidHitDoc(incoming()) &&
+                         isRoomMember(roomId) &&
+                         (incoming().attackerUid == request.auth.uid || isRoomHost(roomId));
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidRoomCode(roomId) && isValidId(hitId) && isRoomHost(roomId);
+      }
+    }
+  }
+}

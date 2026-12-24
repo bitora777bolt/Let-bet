@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Letter Smash</string>
+    <string name="cd_sound_toggle">Toggle sound effects</string>
+    <string name="cd_help">How to play and share</string>
+    <string name="cd_leave">Leave match</string>
+    <string name="cd_sign_out">Sign out of Google</string>
+    <string name="cd_copy_code">Copy room code</string>
+    <string name="cd_share_room">Share room invite link</string>
+    <string name="cd_hero_banner">Realistic natural battle arena landscape</string>
+    <string name="cd_joystick">Move joystick</string>
+    <string name="cd_pickup">Pick up nearby letter</string>
+    <string name="cd_hit">Swing letter to bonk</string>
+</resources>

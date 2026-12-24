@@ -1,0 +1,102 @@
+{
+  "entities": {
+    "Room": {
+      "title": "Room",
+      "description": "A private multiplayer Letter Smash room for 2 to 16 players identified by a 6-character code.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "description": "6-character uppercase room code" },
+        "hostUid": { "type": "string", "description": "Firebase Auth UID of the room host" },
+        "status": { "type": "string", "enum": ["LOBBY", "PLAYING", "FINISHED"] },
+        "arenaWidth": { "type": "number", "description": "Dynamic arena width scaled by player count" },
+        "arenaHeight": { "type": "number", "description": "Dynamic arena height scaled by player count" },
+        "maxPlayers": { "type": "integer", "description": "Maximum players allowed (16)" },
+        "memberUids": { "type": "array", "description": "Bounded list (<=16) of authenticated member UIDs" },
+        "botFillEnabled": { "type": "boolean", "description": "Whether host fills empty slots with cartoon bots" },
+        "winnerId": { "type": "string", "description": "Optional ID of the last standing winner" },
+        "roundNumber": { "type": "integer", "description": "Current match round counter" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["code", "hostUid", "status", "arenaWidth", "arenaHeight", "maxPlayers", "memberUids", "botFillEnabled", "roundNumber", "createdAt", "updatedAt"]
+    },
+    "PlayerDoc": {
+      "title": "PlayerDoc",
+      "description": "Live position, lives, held letter, and stats for a player or host-managed bot inside a room.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "description": "Auth UID owning this player record (host UID for bots)" },
+        "displayName": { "type": "string", "description": "Cartoon player nickname (1-16 chars)" },
+        "colorIndex": { "type": "integer", "description": "Avatar swatch index (0-15)" },
+        "botPlayer": { "type": "boolean", "description": "True if this seat is a host-simulated cartoon bot" },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "vx": { "type": "number" },
+        "vy": { "type": "number" },
+        "facingAngle": { "type": "number" },
+        "lives": { "type": "integer", "description": "Remaining lives (0-6)" },
+        "heldLetterId": { "type": "string" },
+        "heldChar": { "type": "string" },
+        "heldColorIndex": { "type": "integer" },
+        "swingSeq": { "type": "integer" },
+        "stunnedUntilMs": { "type": "integer" },
+        "eliminated": { "type": "boolean" },
+        "eliminatedAtMs": { "type": "integer" },
+        "bonksDealt": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["ownerUid", "displayName", "colorIndex", "botPlayer", "x", "y", "vx", "vy", "facingAngle", "lives", "heldColorIndex", "swingSeq", "stunnedUntilMs", "eliminated", "eliminatedAtMs", "bonksDealt", "createdAt", "updatedAt"]
+    },
+    "LetterDoc": {
+      "title": "LetterDoc",
+      "description": "A giant A-Z letter spawned in the arena.",
+      "type": "object",
+      "properties": {
+        "char": { "type": "string", "description": "Single uppercase letter A-Z" },
+        "colorIndex": { "type": "integer" },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "rotationDeg": { "type": "number" },
+        "heldByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["char", "colorIndex", "x", "y", "rotationDeg", "createdAt", "updatedAt"]
+    },
+    "HitDoc": {
+      "title": "HitDoc",
+      "description": "Immutable transient comic bonk event used to sync star bursts and boing sounds.",
+      "type": "object",
+      "properties": {
+        "attackerUid": { "type": "string" },
+        "targetId": { "type": "string" },
+        "letterChar": { "type": "string" },
+        "word": { "type": "string" },
+        "colorIndex": { "type": "integer" },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["attackerUid", "targetId", "letterChar", "word", "colorIndex", "x", "y", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Private rooms keyed by 6-character uppercase code."
+    },
+    "/rooms/{roomId}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/PlayerDoc" },
+      "description": "Live players (and optional host-managed bots) in a room."
+    },
+    "/rooms/{roomId}/letters/{letterId}": {
+      "schema": { "$ref": "#/entities/LetterDoc" },
+      "description": "Giant A-Z letters currently on the arena floor or held."
+    },
+    "/rooms/{roomId}/hits/{hitId}": {
+      "schema": { "$ref": "#/entities/HitDoc" },
+      "description": "Recent comic hit events for synced stars, squash animations, and sound effects."
+    }
+  }
+}

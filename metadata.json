@@ -1,0 +1,6 @@
+{
+  "name": "Letter Smash",
+  "description": "Cartoon online multiplayer party game where 2 to 16 players swing giant A-Z letters in a growing toy-box arena.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
