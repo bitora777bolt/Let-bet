@@ -10,7 +10,7 @@ plugins {
 
 android {
   namespace = "com.example"
-  compileSdk { version = release(37) { minorApiLevel = 0 } }
+  compileSdk=37
 
   defaultConfig {
     applicationId = "com.aistudio.lettersmash.kqrxzv"
